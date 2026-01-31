@@ -1,0 +1,6 @@
+@ReportsAPI_HostAddress = http://localhost:5155
+
+GET {{ReportsAPI_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

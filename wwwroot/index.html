@@ -1,0 +1,739 @@
+﻿<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام التقارير</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.rtl.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.0/font/bootstrap-icons.css" rel="stylesheet">
+    <style>
+        :root { --primary: #667eea; --secondary: #764ba2; }
+        * { font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); min-height: 100vh; }
+        
+        /* صفحة تسجيل الدخول */
+        .login-container {
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        .login-card {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 400px;
+            width: 100%;
+        }
+        .login-card h2 { color: var(--primary); margin-bottom: 30px; }
+        .login-card .form-control {
+            border-radius: 10px;
+            padding: 12px 15px;
+            border: 2px solid #e0e0e0;
+        }
+        .login-card .form-control:focus {
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(102,126,234,0.2);
+        }
+        .login-card .btn-primary {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            border: none;
+            padding: 12px;
+            border-radius: 10px;
+            font-size: 18px;
+        }
+        
+        /* التطبيق الرئيسي */
+        #app { display: none; padding: 15px; }
+        .card { border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); border: none; }
+        .stat-card { color: white; border-radius: 15px; padding: 20px; text-align: center; }
+        .stat-card h2 { font-size: 1.8rem; margin: 10px 0; font-weight: bold; }
+        .stat-card.primary { background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); }
+        .stat-card.success { background: linear-gradient(135deg, #00b894 0%, #00cec9 100%); }
+        .stat-card.info { background: linear-gradient(135deg, #0984e3 0%, #74b9ff 100%); }
+        .stat-card.warning { background: linear-gradient(135deg, #fdcb6e 0%, #e17055 100%); }
+        .stat-card.danger { background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%); }
+        .table th { background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: white; }
+        .nav-tabs { border: none; }
+        .nav-tabs .nav-link { color: white; border: none; margin: 0 3px; border-radius: 10px 10px 0 0; padding: 8px 12px; font-size: 14px; }
+        .nav-tabs .nav-link.active { background: white; color: var(--primary); }
+        .nav-tabs .nav-link:hover:not(.active) { background: rgba(255,255,255,0.3); }
+        .low-stock { background-color: #ffe6e6 !important; }
+        .form-control, .form-select { border-radius: 10px; }
+        .btn { border-radius: 10px; }
+        .user-info { background: rgba(255,255,255,0.2); padding: 10px 20px; border-radius: 10px; color: white; }
+        .modal-header { background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%); color: white; }
+        @media print { .no-print { display: none !important; } }
+    </style>
+</head>
+<body>
+    <!-- صفحة تسجيل الدخول -->
+    <div id="loginPage" class="login-container">
+        <div class="login-card text-center">
+            <i class="bi bi-graph-up-arrow" style="font-size: 4rem; color: var(--primary);"></i>
+            <h2>نظام التقارير</h2>
+            <form onsubmit="login(event)">
+                <div class="mb-3">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-person"></i></span>
+                        <input type="text" class="form-control" id="username" placeholder="اسم المستخدم" required>
+                    </div>
+                </div>
+                <div class="mb-3">
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-lock"></i></span>
+                        <input type="password" class="form-control" id="password" placeholder="كلمة المرور" required>
+                    </div>
+                </div>
+                <div id="loginError" class="alert alert-danger" style="display:none;"></div>
+                <button type="submit" class="btn btn-primary w-100" id="loginBtn">
+                    <i class="bi bi-box-arrow-in-right"></i> تسجيل الدخول
+                </button>
+            </form>
+            <div class="mt-4 text-muted small">
+                <p>المستخدم الافتراضي: admin / admin123</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- التطبيق الرئيسي -->
+    <div id="app">
+        <!-- الهيدر -->
+        <div class="d-flex justify-content-between align-items-center mb-3 no-print">
+            <div class="user-info">
+                <i class="bi bi-person-circle"></i>
+                <span id="userName">المستخدم</span>
+            </div>
+            <h4 class="text-white m-0"><i class="bi bi-graph-up-arrow"></i> نظام التقارير</h4>
+            <div>
+                <button class="btn btn-light btn-sm me-2" onclick="showSettingsModal()"><i class="bi bi-gear"></i></button>
+                <button class="btn btn-light btn-sm me-2" onclick="showUsersModal()"><i class="bi bi-people"></i></button>
+                <button class="btn btn-danger btn-sm" onclick="logout()"><i class="bi bi-box-arrow-left"></i> خروج</button>
+            </div>
+        </div>
+
+        <div id="status" class="alert alert-info text-center no-print" style="display:none;"></div>
+
+        <!-- الإحصائيات -->
+        <div class="row g-2 mb-3">
+            <div class="col-6 col-md-2"><div class="stat-card primary"><i class="bi bi-receipt"></i><p class="mb-0 small">الفواتير</p><h2 id="invoiceCount">0</h2></div></div>
+            <div class="col-6 col-md-2"><div class="stat-card success"><i class="bi bi-cash-stack"></i><p class="mb-0 small">المبيعات</p><h2 id="totalSales">0</h2></div></div>
+            <div class="col-6 col-md-2"><div class="stat-card info"><i class="bi bi-wallet2"></i><p class="mb-0 small">النقدي</p><h2 id="cashSales">0</h2></div></div>
+            <div class="col-6 col-md-2"><div class="stat-card primary"><i class="bi bi-credit-card"></i><p class="mb-0 small">البطاقات</p><h2 id="cardSales">0</h2></div></div>
+            <div class="col-6 col-md-2"><div class="stat-card danger"><i class="bi bi-cash"></i><p class="mb-0 small">المصروفات</p><h2 id="expenses">0</h2></div></div>
+            <div class="col-6 col-md-2"><div class="stat-card warning"><i class="bi bi-exclamation-triangle"></i><p class="mb-0 small">منخفض</p><h2 id="lowStock">0</h2></div></div>
+        </div>
+
+        <!-- التبويبات -->
+        <ul class="nav nav-tabs mb-0 no-print flex-nowrap overflow-auto" id="tabs">
+            <li class="nav-item"><a class="nav-link active" href="#" onclick="showTab('sales',this)"><i class="bi bi-cart"></i> المبيعات</a></li>
+            <li class="nav-item"><a class="nav-link" href="#" onclick="showTab('inventory',this)"><i class="bi bi-box"></i> المخزون</a></li>
+            <li class="nav-item"><a class="nav-link" href="#" onclick="showTab('debts',this)"><i class="bi bi-person-lines-fill"></i> الديون</a></li>
+            <li class="nav-item"><a class="nav-link" href="#" onclick="showTab('statement',this)"><i class="bi bi-file-text"></i> كشف حساب</a></li>
+            <li class="nav-item"><a class="nav-link" href="#" onclick="showTab('expenses',this)"><i class="bi bi-wallet"></i> المصروفات</a></li>
+            <li class="nav-item"><a class="nav-link" href="#" onclick="showTab('purchases',this)"><i class="bi bi-bag"></i> المشتريات</a></li>
+            <li class="nav-item"><a class="nav-link" href="#" onclick="showTab('profits',this)"><i class="bi bi-graph-up"></i> الأرباح</a></li>
+            <li class="nav-item"><a class="nav-link" href="#" onclick="showTab('top',this)"><i class="bi bi-star"></i> الأكثر مبيعاً</a></li>
+        </ul>
+
+        <div class="card" style="border-radius: 0 0 15px 15px;">
+            <div class="card-body" id="content"><div class="text-center py-4"><div class="spinner-border text-primary"></div></div></div>
+        </div>
+
+        <div class="text-center mt-3 no-print">
+            <button class="btn btn-light" onclick="window.print()"><i class="bi bi-printer"></i> طباعة</button>
+            <button class="btn btn-light" onclick="loadDashboard();showTab('sales',document.querySelector('.nav-link'))"><i class="bi bi-arrow-clockwise"></i> تحديث</button>
+        </div>
+    </div>
+
+    <!-- Modal الإعدادات -->
+    <div class="modal fade" id="settingsModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-database-gear"></i> إعدادات قاعدة البيانات</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">السيرفر</label>
+                        <input type="text" class="form-control" id="serverName" value=".\SQLEXPRESS">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">المصادقة</label>
+                        <select class="form-select" id="authType" onchange="toggleAuth()">
+                            <option value="windows">Windows</option>
+                            <option value="sql">SQL Server</option>
+                        </select>
+                    </div>
+                    <div id="sqlAuth" style="display:none;">
+                        <div class="mb-3"><input type="text" class="form-control" id="sqlUser" placeholder="اسم المستخدم"></div>
+                        <div class="mb-3"><input type="password" class="form-control" id="sqlPass" placeholder="كلمة المرور"></div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">قاعدة البيانات</label>
+                        <div class="input-group">
+                            <input type="text" class="form-control" id="databaseName" value="bl">
+                            <button class="btn btn-outline-primary" onclick="loadDatabases()"><i class="bi bi-arrow-repeat"></i></button>
+                        </div>
+                        <select class="form-select mt-2" id="dbList" style="display:none;" onchange="document.getElementById('databaseName').value=this.value"></select>
+                    </div>
+                    <div id="settingsResult"></div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" data-bs-dismiss="modal">إغلاق</button>
+                    <button class="btn btn-primary" onclick="saveSettings()"><i class="bi bi-check"></i> حفظ</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal المستخدمين -->
+    <div class="modal fade" id="usersModal" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-people"></i> إدارة المستخدمين</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body">
+                    <div id="usersList"></div>
+                    <hr>
+                    <h6>إضافة مستخدم جديد</h6>
+                    <div class="row g-2">
+                        <div class="col-6"><input type="text" class="form-control" id="newUsername" placeholder="اسم المستخدم"></div>
+                        <div class="col-6"><input type="text" class="form-control" id="newName" placeholder="الاسم"></div>
+                        <div class="col-6"><input type="password" class="form-control" id="newPassword" placeholder="كلمة المرور"></div>
+                        <div class="col-6">
+                            <select class="form-select" id="newRole">
+                                <option value="User">مستخدم</option>
+                                <option value="Admin">مدير</option>
+                            </select>
+                        </div>
+                        <div class="col-12"><button class="btn btn-success w-100" onclick="addUser()"><i class="bi bi-plus"></i> إضافة</button></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        const API = '/api';
+        let authToken = localStorage.getItem('authToken');
+        let currentUser = null;
+
+        // ═══════════════════════════════════════════════════════════
+        // المصادقة
+        // ═══════════════════════════════════════════════════════════
+        async function login(e) {
+            e.preventDefault();
+            const btn = document.getElementById('loginBtn');
+            const error = document.getElementById('loginError');
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> جاري...';
+            error.style.display = 'none';
+
+            try {
+                const res = await fetch(API + '/auth/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        username: document.getElementById('username').value,
+                        password: document.getElementById('password').value
+                    })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    authToken = data.token;
+                    currentUser = data.user;
+                    localStorage.setItem('authToken', authToken);
+                    showApp();
+                } else {
+                    error.textContent = data.message;
+                    error.style.display = 'block';
+                }
+            } catch(e) {
+                error.textContent = 'خطأ في الاتصال';
+                error.style.display = 'block';
+            }
+
+            btn.disabled = false;
+            btn.innerHTML = '<i class="bi bi-box-arrow-in-right"></i> تسجيل الدخول';
+        }
+
+        async function verifyToken() {
+            if (!authToken) return false;
+            try {
+                const res = await fetch(API + '/auth/verify', {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                const data = await res.json();
+                if (data.valid) {
+                    currentUser = data.user;
+                    return true;
+                }
+            } catch(e) {}
+            localStorage.removeItem('authToken');
+            return false;
+        }
+
+        async function logout() {
+            await fetch(API + '/auth/logout', {
+                method: 'POST',
+                headers: { 'Authorization': 'Bearer ' + authToken }
+            });
+            localStorage.removeItem('authToken');
+            authToken = null;
+            currentUser = null;
+            document.getElementById('app').style.display = 'none';
+            document.getElementById('loginPage').style.display = 'flex';
+        }
+
+        function showApp() {
+            document.getElementById('loginPage').style.display = 'none';
+            document.getElementById('app').style.display = 'block';
+            document.getElementById('userName').textContent = currentUser?.Name || currentUser?.Username || 'المستخدم';
+            loadDashboard();
+            showTab('sales', document.querySelector('.nav-link'));
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // الإعدادات
+        // ═══════════════════════════════════════════════════════════
+        function showSettingsModal() {
+            new bootstrap.Modal(document.getElementById('settingsModal')).show();
+            loadSettings();
+        }
+
+        function toggleAuth() {
+            document.getElementById('sqlAuth').style.display = 
+                document.getElementById('authType').value === 'sql' ? 'block' : 'none';
+        }
+
+        async function loadSettings() {
+            try {
+                const res = await fetch(API + '/auth/settings', {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                const data = await res.json();
+                if (data.success) {
+                    document.getElementById('serverName').value = data.serverName || '';
+                    document.getElementById('databaseName').value = data.databaseName || '';
+                    document.getElementById('authType').value = data.useWindowsAuth ? 'windows' : 'sql';
+                    document.getElementById('sqlUser').value = data.userName || '';
+                    toggleAuth();
+                }
+            } catch(e) {}
+        }
+
+        async function loadDatabases() {
+            const result = document.getElementById('settingsResult');
+            result.innerHTML = '<div class="alert alert-info">جاري جلب قواعد البيانات...</div>';
+
+            try {
+                const res = await fetch(API + '/reports/databases', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+                    body: JSON.stringify({
+                        serverName: document.getElementById('serverName').value,
+                        useWindowsAuth: document.getElementById('authType').value === 'windows',
+                        userName: document.getElementById('sqlUser').value,
+                        password: document.getElementById('sqlPass').value
+                    })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    const select = document.getElementById('dbList');
+                    select.innerHTML = '<option>-- اختر --</option>' + 
+                        data.databases.map(db => `<option>${db}</option>`).join('');
+                    select.style.display = 'block';
+                    result.innerHTML = '<div class="alert alert-success">تم جلب ' + data.databases.length + ' قاعدة</div>';
+                } else {
+                    result.innerHTML = '<div class="alert alert-danger">' + data.message + '</div>';
+                }
+            } catch(e) {
+                result.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>';
+            }
+        }
+
+        async function saveSettings() {
+            const result = document.getElementById('settingsResult');
+            result.innerHTML = '<div class="alert alert-info">جاري الحفظ...</div>';
+
+            try {
+                const res = await fetch(API + '/auth/settings', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+                    body: JSON.stringify({
+                        serverName: document.getElementById('serverName').value,
+                        databaseName: document.getElementById('databaseName').value,
+                        useWindowsAuth: document.getElementById('authType').value === 'windows',
+                        userName: document.getElementById('sqlUser').value,
+                        password: document.getElementById('sqlPass').value
+                    })
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    result.innerHTML = '<div class="alert alert-success">' + data.message + '</div>';
+                    setTimeout(() => {
+                        bootstrap.Modal.getInstance(document.getElementById('settingsModal')).hide();
+                        loadDashboard();
+                    }, 1000);
+                } else {
+                    result.innerHTML = '<div class="alert alert-danger">' + data.message + '</div>';
+                }
+            } catch(e) {
+                result.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>';
+            }
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // المستخدمين
+        // ═══════════════════════════════════════════════════════════
+        async function showUsersModal() {
+            new bootstrap.Modal(document.getElementById('usersModal')).show();
+            await loadUsers();
+        }
+
+        async function loadUsers() {
+            try {
+                const res = await fetch(API + '/auth/users', {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                const data = await res.json();
+
+                if (data.success) {
+                    document.getElementById('usersList').innerHTML = data.users.map(u => `
+                        <div class="d-flex justify-content-between align-items-center mb-2 p-2 bg-light rounded">
+                            <div><i class="bi bi-person"></i> ${u.Name} <small class="text-muted">(${u.Username})</small> <span class="badge bg-${u.Role==='Admin'?'danger':'secondary'}">${u.Role}</span></div>
+                            ${u.Username !== 'admin' ? `<button class="btn btn-sm btn-outline-danger" onclick="deleteUser('${u.Username}')"><i class="bi bi-trash"></i></button>` : ''}
+                        </div>
+                    `).join('');
+                } else {
+                    document.getElementById('usersList').innerHTML = '<div class="alert alert-warning">' + data.message + '</div>';
+                }
+            } catch(e) {}
+        }
+
+        async function addUser() {
+            try {
+                const res = await fetch(API + '/auth/users/add', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + authToken },
+                    body: JSON.stringify({
+                        username: document.getElementById('newUsername').value,
+                        password: document.getElementById('newPassword').value,
+                        name: document.getElementById('newName').value,
+                        role: document.getElementById('newRole').value
+                    })
+                });
+                const data = await res.json();
+                alert(data.message);
+                if (data.success) loadUsers();
+            } catch(e) { alert('خطأ'); }
+        }
+
+        async function deleteUser(username) {
+            if (!confirm('حذف المستخدم ' + username + '?')) return;
+            try {
+                const res = await fetch(API + '/auth/users/' + username, {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                const data = await res.json();
+                alert(data.message);
+                loadUsers();
+            } catch(e) {}
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // التقارير
+        // ═══════════════════════════════════════════════════════════
+        function formatNumber(n) {
+            return new Intl.NumberFormat('ar-SA', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(n || 0);
+        }
+
+        function formatDate(d) {
+            return d ? new Date(d).toLocaleDateString('ar-SA') : '-';
+        }
+
+        async function loadDashboard() {
+            try {
+                const res = await fetch(API + '/reports/dashboard', {
+                    headers: { 'Authorization': 'Bearer ' + authToken }
+                });
+                const data = await res.json();
+                document.getElementById('invoiceCount').textContent = data.Sales?.InvoiceCount || 0;
+                document.getElementById('totalSales').textContent = formatNumber(data.Sales?.TotalSales);
+                document.getElementById('cashSales').textContent = formatNumber(data.Sales?.CashSales);
+                document.getElementById('cardSales').textContent = formatNumber(data.Sales?.CardSales);
+                document.getElementById('expenses').textContent = formatNumber(data.Expenses);
+                document.getElementById('lowStock').textContent = data.LowStock || 0;
+            } catch(e) {}
+        }
+
+        async function showTab(tab, el) {
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            if(el) el.classList.add('active');
+            
+            const content = document.getElementById('content');
+            content.innerHTML = '<div class="text-center py-4"><div class="spinner-border text-primary"></div></div>';
+
+            try {
+                let html = '';
+                
+                if (tab === 'sales') {
+                    html = `<div class="row g-2 mb-3 no-print">
+                        <div class="col-md-3"><input type="date" class="form-control" id="sFrom" value="${new Date().toISOString().split('T')[0]}"></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="sTo" value="${new Date().toISOString().split('T')[0]}"></div>
+                        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="loadSales()"><i class="bi bi-search"></i></button></div>
+                    </div><div id="salesData"></div>`;
+                    content.innerHTML = html;
+                    loadSales();
+                    return;
+                }
+                
+                if (tab === 'inventory') {
+                    const res = await fetch(API + '/reports/inventory', { headers: { 'Authorization': 'Bearer ' + authToken }});
+                    const data = await res.json();
+                    
+                    html = '<h5><i class="bi bi-box-seam"></i> المخزون</h5>';
+                    html += '<table class="table table-sm"><thead><tr><th>الباركود</th><th>الصنف</th><th>الكمية</th><th>الشراء</th><th>البيع</th><th>القيمة</th></tr></thead><tbody>';
+                    data.forEach(i => {
+                        const cls = i.IsLowStock == 1 ? 'low-stock' : '';
+                        html += `<tr class="${cls}"><td>${i.Barcode}</td><td>${i.ItemName}</td><td>${i.Quantity}</td><td>${formatNumber(i.PurchasePrice)}</td><td>${formatNumber(i.SellingPrice)}</td><td>${formatNumber(i.StockValue)}</td></tr>`;
+                    });
+                    html += '</tbody></table>';
+                }
+                
+                else if (tab === 'debts') {
+                    const res = await fetch(API + '/reports/debts', { headers: { 'Authorization': 'Bearer ' + authToken }});
+                    const data = await res.json();
+                    
+                    html = '<h5><i class="bi bi-person-lines-fill"></i> الديون</h5>';
+                    html += '<table class="table table-sm"><thead><tr><th>العميل</th><th>المبلغ</th><th>الفواتير</th></tr></thead><tbody>';
+                    let total = 0;
+                    data.forEach(d => {
+                        total += d.TotalDebt;
+                        html += `<tr><td>${d.CustomerName}</td><td class="text-danger">${formatNumber(d.TotalDebt)}</td><td>${d.InvoiceCount}</td></tr>`;
+                    });
+                    html += `<tr class="table-dark"><td><strong>الإجمالي</strong></td><td class="text-danger"><strong>${formatNumber(total)}</strong></td><td></td></tr>`;
+                    html += '</tbody></table>';
+                }
+                
+                else if (tab === 'statement') {
+                    const cusRes = await fetch(API + '/reports/customers', { headers: { 'Authorization': 'Bearer ' + authToken }});
+                    const customers = await cusRes.json();
+                    
+                    html = `<div class="row g-2 mb-3 no-print">
+                        <div class="col-md-4"><select class="form-select" id="cusSelect"><option value="">-- اختر عميل --</option>${customers.map(c=>`<option>${c.CustomerName}</option>`).join('')}</select></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="stFrom"></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="stTo"></div>
+                        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="loadStatement()"><i class="bi bi-search"></i></button></div>
+                    </div><div id="statementData"></div>`;
+                    content.innerHTML = html;
+                    return;
+                }
+                
+                else if (tab === 'expenses') {
+                    html = `<div class="row g-2 mb-3 no-print">
+                        <div class="col-md-3"><input type="date" class="form-control" id="eFrom" value="${new Date(Date.now()-30*24*60*60*1000).toISOString().split('T')[0]}"></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="eTo" value="${new Date().toISOString().split('T')[0]}"></div>
+                        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="loadExpenses()"><i class="bi bi-search"></i></button></div>
+                    </div><div id="expensesData"></div>`;
+                    content.innerHTML = html;
+                    loadExpenses();
+                    return;
+                }
+                
+                else if (tab === 'purchases') {
+                    html = `<div class="row g-2 mb-3 no-print">
+                        <div class="col-md-3"><input type="date" class="form-control" id="pFrom" value="${new Date(Date.now()-30*24*60*60*1000).toISOString().split('T')[0]}"></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="pTo" value="${new Date().toISOString().split('T')[0]}"></div>
+                        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="loadPurchases()"><i class="bi bi-search"></i></button></div>
+                    </div><div id="purchasesData"></div>`;
+                    content.innerHTML = html;
+                    loadPurchases();
+                    return;
+                }
+                
+                else if (tab === 'profits') {
+                    html = `<div class="row g-2 mb-3 no-print">
+                        <div class="col-md-3"><input type="date" class="form-control" id="prFrom" value="${new Date(Date.now()-30*24*60*60*1000).toISOString().split('T')[0]}"></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="prTo" value="${new Date().toISOString().split('T')[0]}"></div>
+                        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="loadProfits()"><i class="bi bi-search"></i></button></div>
+                    </div><div id="profitsData"></div>`;
+                    content.innerHTML = html;
+                    loadProfits();
+                    return;
+                }
+                
+                else if (tab === 'top') {
+                    html = `<div class="row g-2 mb-3 no-print">
+                        <div class="col-md-2"><select class="form-select" id="topN"><option>10</option><option>20</option><option>50</option></select></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="tFrom" value="${new Date(Date.now()-30*24*60*60*1000).toISOString().split('T')[0]}"></div>
+                        <div class="col-md-3"><input type="date" class="form-control" id="tTo" value="${new Date().toISOString().split('T')[0]}"></div>
+                        <div class="col-md-2"><button class="btn btn-primary w-100" onclick="loadTop()"><i class="bi bi-search"></i></button></div>
+                    </div><div id="topData"></div>`;
+                    content.innerHTML = html;
+                    loadTop();
+                    return;
+                }
+                
+                content.innerHTML = html;
+            } catch(e) {
+                content.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>';
+            }
+        }
+
+        async function loadSales() {
+            const from = document.getElementById('sFrom').value;
+            const to = document.getElementById('sTo').value;
+            const container = document.getElementById('salesData');
+            
+            try {
+                const res = await fetch(`${API}/reports/sales/range?from=${from}&to=${to}`, { headers: { 'Authorization': 'Bearer ' + authToken }});
+                const data = await res.json();
+                
+                let html = '<table class="table table-sm"><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>العميل</th><th>المبلغ</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>';
+                let total = 0, paid = 0, remaining = 0;
+                data.forEach(s => {
+                    total += s.TotalAmount; paid += s.PaidAmount; remaining += s.RemainingAmount;
+                    html += `<tr class="${s.RemainingAmount > 0 ? 'table-warning' : ''}"><td>${s.InvoiceNumber}</td><td>${formatDate(s.SaleDate)}</td><td>${s.CustomerName}</td><td>${formatNumber(s.TotalAmount)}</td><td>${formatNumber(s.PaidAmount)}</td><td>${formatNumber(s.RemainingAmount)}</td></tr>`;
+                });
+                html += `<tr class="table-dark"><td colspan="3"><strong>الإجمالي (${data.length})</strong></td><td><strong>${formatNumber(total)}</strong></td><td><strong>${formatNumber(paid)}</strong></td><td><strong>${formatNumber(remaining)}</strong></td></tr></tbody></table>`;
+                container.innerHTML = html;
+            } catch(e) { container.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>'; }
+        }
+
+        async function loadStatement() {
+            const customer = document.getElementById('cusSelect').value;
+            if (!customer) { alert('اختر عميل'); return; }
+            const from = document.getElementById('stFrom').value;
+            const to = document.getElementById('stTo').value;
+            const container = document.getElementById('statementData');
+            
+            try {
+                let url = `${API}/reports/customer-statement/${encodeURIComponent(customer)}`;
+                if (from && to) url += `?from=${from}&to=${to}`;
+                
+                const res = await fetch(url, { headers: { 'Authorization': 'Bearer ' + authToken }});
+                const data = await res.json();
+                
+                let html = `<h5>كشف حساب: ${customer}</h5>
+                <div class="row g-2 mb-3">
+                    <div class="col-md-4"><div class="stat-card primary"><p>المديونية</p><h3>${formatNumber(data.totalDebit)}</h3></div></div>
+                    <div class="col-md-4"><div class="stat-card success"><p>السداد</p><h3>${formatNumber(data.totalCredit)}</h3></div></div>
+                    <div class="col-md-4"><div class="stat-card ${data.finalBalance>0?'danger':'success'}"><p>الرصيد</p><h3>${formatNumber(data.finalBalance)}</h3></div></div>
+                </div>
+                <table class="table table-sm"><thead><tr><th>التاريخ</th><th>النوع</th><th>البيان</th><th>مدين</th><th>دائن</th><th>الرصيد</th></tr></thead><tbody>`;
+                data.transactions.forEach(t => {
+                    html += `<tr><td>${formatDate(t.TransDate)}</td><td>${t.Type}</td><td>${t.Description}</td><td>${formatNumber(t.Debit)}</td><td>${formatNumber(t.Credit)}</td><td>${formatNumber(t.Balance)}</td></tr>`;
+                });
+                html += '</tbody></table>';
+                container.innerHTML = html;
+            } catch(e) { container.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>'; }
+        }
+
+        async function loadExpenses() {
+            const from = document.getElementById('eFrom').value;
+            const to = document.getElementById('eTo').value;
+            const container = document.getElementById('expensesData');
+            
+            try {
+                const res = await fetch(`${API}/reports/expenses?from=${from}&to=${to}`, { headers: { 'Authorization': 'Bearer ' + authToken }});
+                const data = await res.json();
+                
+                let html = '<table class="table table-sm"><thead><tr><th>التاريخ</th><th>البيان</th><th>المبلغ</th></tr></thead><tbody>';
+                let total = 0;
+                data.forEach(e => {
+                    total += e.Amount;
+                    html += `<tr><td>${formatDate(e.ExpenseDate)}</td><td>${e.Description}</td><td>${formatNumber(e.Amount)}</td></tr>`;
+                });
+                html += `<tr class="table-dark"><td colspan="2"><strong>الإجمالي</strong></td><td><strong>${formatNumber(total)}</strong></td></tr></tbody></table>`;
+                container.innerHTML = html;
+            } catch(e) { container.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>'; }
+        }
+
+        async function loadPurchases() {
+            const from = document.getElementById('pFrom').value;
+            const to = document.getElementById('pTo').value;
+            const container = document.getElementById('purchasesData');
+            
+            try {
+                const res = await fetch(`${API}/reports/purchases?from=${from}&to=${to}`, { headers: { 'Authorization': 'Bearer ' + authToken }});
+                const data = await res.json();
+                
+                let html = '<table class="table table-sm"><thead><tr><th>الفاتورة</th><th>التاريخ</th><th>المورد</th><th>المبلغ</th><th>المدفوع</th><th>المتبقي</th></tr></thead><tbody>';
+                let total = 0;
+                data.forEach(p => {
+                    total += p.TotalAmount;
+                    html += `<tr><td>${p.PurchaseID}</td><td>${formatDate(p.PurchaseDate)}</td><td>${p.SupplierName}</td><td>${formatNumber(p.TotalAmount)}</td><td>${formatNumber(p.PaidAmount)}</td><td>${formatNumber(p.Balance)}</td></tr>`;
+                });
+                html += `<tr class="table-dark"><td colspan="3"><strong>الإجمالي</strong></td><td><strong>${formatNumber(total)}</strong></td><td></td><td></td></tr></tbody></table>`;
+                container.innerHTML = html;
+            } catch(e) { container.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>'; }
+        }
+
+        async function loadProfits() {
+            const from = document.getElementById('prFrom').value;
+            const to = document.getElementById('prTo').value;
+            const container = document.getElementById('profitsData');
+            
+            try {
+                const res = await fetch(`${API}/reports/profits?from=${from}&to=${to}`, { headers: { 'Authorization': 'Bearer ' + authToken }});
+                const data = await res.json();
+                
+                let totalS = 0, totalC = 0, totalP = 0;
+                data.forEach(p => { totalS += p.TotalSales||0; totalC += p.TotalCost||0; totalP += p.Profit||0; });
+                
+                let html = `<div class="row g-2 mb-3">
+                    <div class="col-md-4"><div class="stat-card success"><p>المبيعات</p><h3>${formatNumber(totalS)}</h3></div></div>
+                    <div class="col-md-4"><div class="stat-card warning"><p>التكلفة</p><h3>${formatNumber(totalC)}</h3></div></div>
+                    <div class="col-md-4"><div class="stat-card ${totalP>=0?'info':'danger'}"><p>الربح</p><h3>${formatNumber(totalP)}</h3></div></div>
+                </div>
+                <table class="table table-sm"><thead><tr><th>التاريخ</th><th>المبيعات</th><th>التكلفة</th><th>الربح</th></tr></thead><tbody>`;
+                data.forEach(p => {
+                    html += `<tr><td>${formatDate(p.SaleDate)}</td><td>${formatNumber(p.TotalSales)}</td><td>${formatNumber(p.TotalCost)}</td><td class="${p.Profit>=0?'text-success':'text-danger'}">${formatNumber(p.Profit)}</td></tr>`;
+                });
+                html += '</tbody></table>';
+                container.innerHTML = html;
+            } catch(e) { container.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>'; }
+        }
+
+        async function loadTop() {
+            const top = document.getElementById('topN').value;
+            const from = document.getElementById('tFrom').value;
+            const to = document.getElementById('tTo').value;
+            const container = document.getElementById('topData');
+            
+            try {
+                const res = await fetch(`${API}/reports/top-selling?top=${top}&from=${from}&to=${to}`, { headers: { 'Authorization': 'Bearer ' + authToken }});
+                const data = await res.json();
+                
+                let html = '<table class="table table-sm"><thead><tr><th>#</th><th>الباركود</th><th>الصنف</th><th>الكمية</th><th>المبيعات</th></tr></thead><tbody>';
+                data.forEach((p,i) => {
+                    html += `<tr><td>${i+1}</td><td>${p.Barcode}</td><td>${p.ProductName}</td><td>${p.TotalQty}</td><td>${formatNumber(p.TotalSales)}</td></tr>`;
+                });
+                html += '</tbody></table>';
+                container.innerHTML = html;
+            } catch(e) { container.innerHTML = '<div class="alert alert-danger">' + e.message + '</div>'; }
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        // بدء التطبيق
+        // ═══════════════════════════════════════════════════════════
+        document.addEventListener('DOMContentLoaded', async function() {
+            if (await verifyToken()) {
+                showApp();
+            }
+        });
+    </script>
+</body>
+</html>
